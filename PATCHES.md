@@ -8,4 +8,8 @@
   - `_code_selection.dart`: Alt를 누르고 눌렀을 때 시작점을 기억해 드래그하면 `blockSelection`을 정한다.
   - `_code_field.dart`: `_CodeFieldBlockSelectionPainter`가 줄마다 같은 열 범위를 칠한다. `_code_line.dart`: `copy()`는 블록이 있으면 줄마다 잘라 줄바꿈으로 잇는다.
   - 열은 글자 위치(offset)다 — 한글 같은 넓은 글자가 섞이면 화면 열과 어긋날 수 있다. 블록이 있으면 `edit`(타이핑)·`deleteBackward/Forward/deleteSelection`·`cut`·`paste`가 블록을 줄마다 처리한다(`_replaceBlockColumns`) — 짧은 줄과 접힌 줄은 건드리지 않고, 처리 뒤에도 폭 0 블록이 남아 계속 이어 칠 수 있다. 입력기(IME, 한글)는 조합 범위를 알려 주지 않는 경우(macOS)가 있어, 커서 줄의 앞뒤 공통 부분을 비교해 바뀐 구간을 찾고 같은 열에 모든 줄을 같이 바꾼다(`edit`) — 'ㅎ'→'하'처럼 앞 글자를 바꾸는 조합도 된다.
+- 찾기 결과의 위치 계산을 한 번의 순회로 (0.10.0+2). 원본은 일치마다 첫 줄부터 줄 길이를 더해 위치를 찾아 일치 수 × 줄 수만큼 걸렸다
+  (10만 줄·일치 20만 개에서 12.8초). 일치는 앞에서부터 나오므로 줄을 한 번만 따라가며 찾는다(같은 조건에서 1 ms, 결과는 같다).
+  - `lib/src/_code_find.dart`: `_findPosition` 대신 `_LinePositions.find`. 줄 끝 위치는 그 줄에 속하고, 문서 끝을 넘으면 offset -1 인 것도 원본과 같다.
+  - `test/find_positions_test.dart`: 원본 계산을 시험 안에 두고 결과를 비교한다.
 - 원본이 고치면 되돌린다.

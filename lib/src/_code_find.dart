@@ -440,9 +440,12 @@ class _CodeFindControllerImpl extends ValueNotifier<CodeFindValue?> implements C
       return null;
     }
     final List<CodeLineSelection> selections = [];
+    // [daylight] Matches come in order, so positions are found by walking the lines once
+    // (lines + matches) instead of counting from the first line for every match (matches x lines).
+    final _LinePositions positions = _LinePositions(rawCodeLines);
     for (final Match match in matches) {
-      final CodeLinePosition start = _findPosition(rawCodeLines, match.start);
-      final CodeLinePosition end = _findPosition(rawCodeLines, match.end);
+      final CodeLinePosition start = positions.find(match.start);
+      final CodeLinePosition end = positions.find(match.end);
       selections.add(CodeLineSelection(
         baseIndex: start.index,
         baseOffset: start.offset,
@@ -489,23 +492,6 @@ class _CodeFindControllerImpl extends ValueNotifier<CodeFindValue?> implements C
     );
   }
 
-  static CodeLinePosition _findPosition(List<String> codeLines, int index) {
-    int start = 0;
-    int line = 0;
-    int offset = -1;
-    for (; line < codeLines.length; line++) {
-      if (index <= start + codeLines[line].length) {
-        offset = index - start;
-        break;
-      }
-      start += codeLines[line].length + 1;
-    }
-    return CodeLinePosition(
-      index: line,
-      offset: offset
-    );
-  }
-
 }
 
 class _CodeFindPayload {
@@ -521,5 +507,36 @@ class _CodeFindPayload {
     required this.option,
     required this.forwardMatch,
   });
+
+}
+
+/// [daylight] Finds line positions for increasing offsets in one forward walk.
+///
+/// Same result as the original `_findPosition`: an offset at the end of a line belongs to that line,
+/// and an offset past the end gives the line count with offset -1. Offsets may repeat or go back a
+/// little (a match end and the next match start); going back restarts the walk from the first line.
+class _LinePositions {
+
+  _LinePositions(this._lines);
+
+  final List<String> _lines;
+  int _line = 0;
+  int _lineStart = 0;
+
+  CodeLinePosition find(int index) {
+    if (index < _lineStart) {
+      _line = 0;
+      _lineStart = 0;
+    }
+    while (_line < _lines.length) {
+      final int end = _lineStart + _lines[_line].length;
+      if (index <= end) {
+        return CodeLinePosition(index: _line, offset: index - _lineStart);
+      }
+      _lineStart = end + 1;
+      _line++;
+    }
+    return CodeLinePosition(index: _line, offset: -1);
+  }
 
 }
