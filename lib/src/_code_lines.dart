@@ -11,6 +11,13 @@ class _CodeLineSegmentQuckLineCount extends CodeLineSegment {
     _lineCount = super.lineCount;
   }
 
+  /// [daylight] The same lines with a known line count: no need to fold over them again.
+  _CodeLineSegmentQuckLineCount.known({
+    required super.codeLines,
+    required super.dirty,
+    required int lineCount,
+  }) : _lineCount = lineCount;
+
   @override
   int get lineCount => _lineCount;
 
@@ -23,14 +30,15 @@ class _CodeLineSegmentQuckLineCount extends CodeLineSegment {
   @override
   void add(CodeLine element) {
     super.add(element);
-    _lineCount = super.lineCount;
+    // [daylight] Count the new line only, instead of folding over the whole segment again.
+    _lineCount += element.lineCount;
   }
 
   @override
   void operator []=(int index, CodeLine value) {
+    final int previous = this[index].lineCount;
     super[index] = value;
-    _lineCount = super.lineCount;
+    _lineCount += value.lineCount - previous;
   }
   
 }
-

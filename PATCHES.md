@@ -12,4 +12,9 @@
   (10만 줄·일치 20만 개에서 12.8초). 일치는 앞에서부터 나오므로 줄을 한 번만 따라가며 찾는다(같은 조건에서 1 ms, 결과는 같다).
   - `lib/src/_code_find.dart`: `_findPosition` 대신 `_LinePositions.find`. 줄 끝 위치는 그 줄에 속하고, 문서 끝을 넘으면 offset -1 인 것도 원본과 같다.
   - `test/find_positions_test.dart`: 원본 계산을 시험 안에 두고 결과를 비교한다.
+- 편집할 때마다 문서 전체를 다시 세던 것 두 가지를 고쳤다 (0.10.0+3). 10 MB(30만 줄)에서 입력 한 번에 UI 가 30–50 ms 멈췄다.
+  - `lib/src/code_lines.dart`·`_code_lines.dart`: 줄 조각(256줄)은 줄 수를 캐시하는데, 편집마다 다른 모든 조각을 `copyWith(dirty: true)` 로 복사하면서
+    줄 수를 처음부터 다시 셌다. 같은 줄 목록이면 캐시한 줄 수를 넘긴다. `add`·`[]=` 도 바뀐 줄만 더하고 뺀다.
+  - `lib/src/code_chunk.dart`: 접기를 쓰지 않을 때(`NonCodeChunkAnalyzer`)도 편집마다 문서 전체를 isolate 로 복사해 보냈다. 보내지 않는다.
+  - 시험: `test/line_count_cache_test.dart` (편집·접기·지우기·되돌리기 뒤 줄 수가 다시 센 값과 같음), `test/chunk_noop_test.dart`.
 - 원본이 고치면 되돌린다.
