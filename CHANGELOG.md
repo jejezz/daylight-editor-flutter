@@ -1,3 +1,6 @@
+## 0.10.0+2 (daylight)
+* Find: compute match positions in one forward walk over the lines instead of scanning from the first line for every match (matches x lines -> lines + matches).
+
 ## 0.10.0
 * Fix a typo, using `leadingDivider` instead of `sperator`.
 * Ignore the error when _CodeAutocompleteState is disposed.
