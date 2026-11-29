@@ -1,3 +1,7 @@
+## 0.10.0+6 (daylight)
+* Tab indentation: `CodeLineOptions.useTabs` (the indent is one tab). Leading tabs count as indentation for Enter, smart Home, Backspace and outdent (the original counted spaces only, so tab-indented files lost their indent on Enter).
+* `CodeLineEditingController.options` can be set later, e.g. when a document switches between tabs and spaces.
+
 ## 0.10.0+5 (daylight)
 * Find in selection: `CodeFindOption.range` and `CodeFindController.toggleInSelection()`. Replacing inside the range moves its end so it keeps covering the same text; other edits do not move it.
 

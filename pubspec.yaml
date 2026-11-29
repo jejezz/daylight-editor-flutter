@@ -1,6 +1,6 @@
 name: re_editor
 description: A vendored fork of re_editor 0.10.0 used by the Daylight apps - adds ligature control and column (block) selection.
-version: 0.10.0+5
+version: 0.10.0+6
 repository: https://github.com/jejezz/daylight-editor-flutter
 publish_to: none
 

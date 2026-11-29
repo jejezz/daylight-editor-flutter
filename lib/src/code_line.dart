@@ -107,6 +107,9 @@ abstract class CodeLineEditingController extends ValueNotifier<CodeLineEditingVa
   /// Get the code line options.
   CodeLineOptions get options;
 
+  /// [daylight] Change the options later (e.g. a document switches between tabs and spaces).
+  set options(CodeLineOptions value);
+
   /// The rectangular (column) selection made with Alt/Option + drag, or null.
   ///
   /// It is cleared as soon as the selection or the text changes. While it is
@@ -1042,7 +1045,8 @@ class CodeLineOptions {
 
   const CodeLineOptions({
     this.lineBreak = TextLineBreak.lf,
-    this.indentSize = _defaultIndentSize
+    this.indentSize = _defaultIndentSize,
+    this.useTabs = false,
   });
 
   /// Line break symbols, like LF, CRLF.
@@ -1053,18 +1057,23 @@ class CodeLineOptions {
   /// Indent length, default value is 2.
   final int indentSize;
 
+  /// [daylight] Indent with one tab character instead of [indentSize] spaces.
+  final bool useTabs;
+
   CodeLineOptions copyWith({
     TextLineBreak? lineBreak,
     int? indentSize,
+    bool? useTabs,
   }) {
     return CodeLineOptions(
       lineBreak: lineBreak ?? this.lineBreak,
       indentSize: indentSize ?? this.indentSize,
+      useTabs: useTabs ?? this.useTabs,
     );
   }
 
   @override
-  int get hashCode => Object.hash(lineBreak, indentSize);
+  int get hashCode => Object.hash(lineBreak, indentSize, useTabs);
 
   @override
   bool operator ==(Object other) {
@@ -1073,10 +1082,12 @@ class CodeLineOptions {
     }
     return other is CodeLineOptions
         && other.lineBreak == lineBreak
-        && other.indentSize == indentSize;
+        && other.indentSize == indentSize
+        && other.useTabs == useTabs;
   }
 
-  String get indent => ' ' * indentSize;
+  /// [daylight] One indent: a tab with [useTabs], otherwise [indentSize] spaces.
+  String get indent => useTabs ? '\t' : ' ' * indentSize;
 
 }
 
