@@ -7,13 +7,18 @@ const CodeLines _kInitialCodeLines = CodeLines([
 ]);
 
 const int _kUnitCodeWhitespace = 0x20;
+const int _kUnitCodeTab = 0x09;
+
+/// [daylight] Leading whitespace is spaces and tabs (the original counted spaces only, so tab-indented files lost
+/// their indent on Enter and smart Home skipped nothing).
+bool _isIndentUnit(int unit) => unit == _kUnitCodeWhitespace || unit == _kUnitCodeTab;
 const List<String> _kClosures = ['{}', '[]', '()'];
 const List<String> _kClosureAndQuates = ['{}', '[]', '()', '\'\'', '""', '``'];
 
 class _CodeLineEditingControllerImpl extends ValueNotifier<CodeLineEditingValue> implements CodeLineEditingController {
 
   @override
-  final CodeLineOptions options;
+  CodeLineOptions options;
   final CodeLineSpanBuilder? spanBuilder;
   late final _CodeLineEditingCache _cache;
   late int _preEditLineIndex;
@@ -1729,7 +1734,7 @@ class _CodeLineEditingControllerImpl extends ValueNotifier<CodeLineEditingValue>
         final String textBefore = _codeTextBefore(selection.start);
         final int indentLength = indent.length - textBefore.length % indent.length;
         newCodeLines[selection.extentIndex] = extentLine.copyWith(
-          text: textBefore + ' ' * indentLength + _codeTextAfter(selection.end)
+          text: textBefore + (options.useTabs ? indent : ' ' * indentLength) + _codeTextAfter(selection.end)
         );
         value = value.copyWith(
           codeLines: newCodeLines,
@@ -2040,15 +2045,26 @@ class _CodeLineEditingControllerImpl extends ValueNotifier<CodeLineEditingValue>
   }
 
   String _applyTextIndent(String text) {
+    // [daylight] With tabs, one more tab.
+    if (options.useTabs) {
+      return indent + text;
+    }
     // Indent the mod count of whitespace
-    final int mod = _prefixWhitespaceCount(text) % indent.length;
+    final int mod = _prefixSpaceCount(text) % indent.length;
     return ' ' * (mod == 0 ? indent.length : mod) + text;
   }
 
   String _applyTextOutdent(String text) {
-    final int index = _prefixWhitespaceCount(text);
+    // [daylight] A leading tab goes as a whole, in either mode. With tabs, spaces go up to one indent size.
+    if (text.isNotEmpty && text.codeUnitAt(0) == _kUnitCodeTab) {
+      return text.substring(1);
+    }
+    final int index = _prefixSpaceCount(text);
     if (index == 0) {
       return text;
+    }
+    if (options.useTabs) {
+      return text.substring(min(index, options.indentSize));
     }
     // Outdent the mod count of whitespace
     final int mod = index % indent.length;
@@ -2074,6 +2090,17 @@ class _CodeLineEditingControllerImpl extends ValueNotifier<CodeLineEditingValue>
   int _prefixWhitespaceCount(String text) {
     int index = 0;
     for (; index < text.length; index++) {
+      if (!_isIndentUnit(text.codeUnitAt(index))) {
+        break;
+      }
+    }
+    return index;
+  }
+
+  /// [daylight] Leading spaces only: the space-indent arithmetic.
+  int _prefixSpaceCount(String text) {
+    int index = 0;
+    for (; index < text.length; index++) {
       if (text.codeUnitAt(index) != _kUnitCodeWhitespace) {
         break;
       }
@@ -2084,7 +2111,7 @@ class _CodeLineEditingControllerImpl extends ValueNotifier<CodeLineEditingValue>
   int _whitespaceCountBefore(String text, int offset) {
     int count = 0;
     for (int i = offset - 1; i >= 0; i--) {
-      if (text.codeUnitAt(i) != _kUnitCodeWhitespace) {
+      if (!_isIndentUnit(text.codeUnitAt(i))) {
         break;
       }
       count++;
@@ -2247,7 +2274,7 @@ extension _StringExtension on String {
   int get indentLength {
     int index = 0;
     for (; index < length; index++) {
-      if (codeUnitAt(index) != _kUnitCodeWhitespace) {
+      if (!_isIndentUnit(codeUnitAt(index))) {
         break;
       }
     }
@@ -2610,6 +2637,9 @@ class _CodeLineEditingControllerDelegate implements CodeLineEditingController {
 
   @override
   CodeLineOptions get options => _delegate.options;
+
+  @override
+  set options(CodeLineOptions value) => _delegate.options = value;
 
   @override
   void paste() {

@@ -30,4 +30,9 @@
   - `lib/src/_code_find.dart`: 찾기 isolate 가 범위 밖 일치를 뺀다. 모두 바꾸기는 범위 안 일치만 한 번에 바꾸고, 하나 바꾸기와 함께 범위 끝을 바뀐 길이만큼 옮긴다(글 위치로 바꿔 계산).
     직접 입력한 편집은 범위를 옮기지 않는다.
   - 시험: `test/find_in_selection_test.dart`.
+- 탭 들여쓰기 (0.10.0+6). 원본은 들여쓰기가 언제나 공백이고 앞 공백을 셀 때 탭을 세지 않아, 탭으로 들여 쓴 파일에서 Enter 를 치면 들여쓰기가 사라졌다.
+  - `lib/src/code_line.dart`: `CodeLineOptions.useTabs`(`indent` 가 탭 하나), `CodeLineEditingController.options` setter.
+  - `lib/src/_code_line.dart`: 앞 공백을 셀 때 탭도 센다(Enter 의 들여쓰기 맞춤, 똑똑한 Home, 지우기). 들여쓰기·내어쓰기는 탭 모드에서 탭 하나를 더하고 뺀다.
+    공백 모드의 내어쓰기는 줄 앞의 탭을 통째로 지운다 (탭을 공백처럼 잘라 내지 않는다).
+  - 시험: `test/indent_tabs_test.dart`.
 - 원본이 고치면 되돌린다.
