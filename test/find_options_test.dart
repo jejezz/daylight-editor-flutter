@@ -1,6 +1,5 @@
 // [daylight] Whole word, a custom regular expression builder and a replacement builder for CodeFindController.
 
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:re_editor/re_editor.dart';
 

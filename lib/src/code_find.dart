@@ -79,24 +79,35 @@ class CodeFindOption {
   /// differently.
   final bool wholeWord;
 
+  /// [daylight] Find only inside this range (line indexes ignore folding, like [CodeLineEditingController.unfoldLineSelection]).
+  /// Set by [CodeFindController.toggleInSelection]. Replacing inside it moves its end; other edits do not.
+  final CodeLineSelection? range;
+
   const CodeFindOption({
     required this.pattern,
     required this.caseSensitive,
     required this.regex,
     this.wholeWord = false,
+    this.range,
   });
+
+  /// [daylight] Whether [range] limits the search.
+  bool get inSelection => range != null;
 
   CodeFindOption copyWith({
     String? pattern,
     bool? caseSensitive,
     bool? regex,
     bool? wholeWord,
+    CodeLineSelection? range,
+    bool clearRange = false,
   }) {
     return CodeFindOption(
       pattern: pattern ?? this.pattern,
       caseSensitive: caseSensitive ?? this.caseSensitive,
       regex: regex ?? this.regex,
       wholeWord: wholeWord ?? this.wholeWord,
+      range: clearRange ? null : (range ?? this.range),
     );
   }
 
@@ -118,15 +129,16 @@ class CodeFindOption {
         && other.pattern == pattern
         && other.caseSensitive == caseSensitive
         && other.regex == regex
-        && other.wholeWord == wholeWord;
+        && other.wholeWord == wholeWord
+        && other.range == range;
   }
 
   @override
-  int get hashCode => Object.hash(pattern, caseSensitive, regex, wholeWord);
+  int get hashCode => Object.hash(pattern, caseSensitive, regex, wholeWord, range);
 
   @override
   String toString() {
-    return '{pattern: $pattern caseSensitive: $caseSensitive regex: $regex wholeWord: $wholeWord}';
+    return '{pattern: $pattern caseSensitive: $caseSensitive regex: $regex wholeWord: $wholeWord range: $range}';
   }
 
 }
@@ -226,6 +238,10 @@ abstract class CodeFindController extends ValueNotifier<CodeFindValue?> {
 
   /// [daylight] Toggles [CodeFindOption.wholeWord].
   void toggleWholeWord();
+
+  /// [daylight] Limits the search to the current selection, or stops limiting it. Does nothing to turn it on when
+  /// the selection is empty.
+  void toggleInSelection();
 
   /// [daylight] How patterns become regular expressions. Null uses [CodeFindOption.regExp].
   CodeFindRegExpBuilder? get regExpBuilder;

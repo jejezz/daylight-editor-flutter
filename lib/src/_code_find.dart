@@ -248,6 +248,36 @@ class _CodeFindControllerImpl extends ValueNotifier<CodeFindValue?> implements C
   }
 
   @override
+  void toggleInSelection() {
+    final CodeFindOption? option = value?.option;
+    if (option == null) {
+      return;
+    }
+    final CodeFindOption newOption;
+    if (option.inSelection) {
+      newOption = option.copyWith(clearRange: true);
+    } else {
+      final CodeLineSelection selection = _controller.unfoldLineSelection;
+      if (selection.isCollapsed) {
+        return;
+      }
+      final CodeLinePosition start = selection.start, end = selection.end;
+      newOption = option.copyWith(range: CodeLineSelection(
+        baseIndex: start.index,
+        baseOffset: start.offset,
+        extentIndex: end.index,
+        extentOffset: end.offset,
+      ));
+    }
+    value = value?.copyWith(
+      option: newOption,
+      result: null,
+      searching: true
+    );
+    _updateResult();
+  }
+
+  @override
   void toggleCaseSensitive() {
     final CodeFindOption? option = value?.option;
     if (option == null) {
@@ -316,8 +346,15 @@ class _CodeFindControllerImpl extends ValueNotifier<CodeFindValue?> implements C
     }
     _replacingMatch = true;
     final CodeLines preCodeLines = _controller.codeLines;
-    _controller.replaceSelection(_replacementFor(selection, result.option), selection);
+    final String replacement = _replacementFor(selection, result.option);
+    final _RangeEnd? rangeEnd = _rangeEndBefore(result.option);
+    final String preText = rangeEnd == null ? '' : _controller.text;
+    _controller.replaceSelection(replacement, selection);
+    final CodeFindOption option = rangeEnd == null
+        ? value!.option
+        : _movedRange(value!.option, rangeEnd, _controller.text.length - preText.length);
     final CodeFindValue newValue = value!.copyWith(
+      option: option,
       result: result.next.copyWith(
         dirty: !preCodeLines.equals(_controller.codeLines)
       )
@@ -345,17 +382,82 @@ class _CodeFindControllerImpl extends ValueNotifier<CodeFindValue?> implements C
     final CodeLines preCodeLine = _controller.codeLines;
     final String replacement = _replaceInputController.text;
     final CodeFindReplacementBuilder? builder = _replacementBuilder;
-    if (builder == null) {
-      _controller.replaceAll(regExp, replacement);
+    final _RangeEnd? rangeEnd = _rangeEndBefore(option);
+    if (rangeEnd == null) {
+      if (builder == null) {
+        _controller.replaceAll(regExp, replacement);
+      } else {
+        _controller.replaceAllMapped(regExp, (match) => builder(match, replacement, option));
+      }
     } else {
-      _controller.replaceAllMapped(regExp, (match) => builder(match, replacement, option));
+      // Only matches inside the range; the others stay as they are.
+      final int from = _offsetOf(rangeEnd.text, option.range!.start, rangeEnd.lineBreak);
+      int delta = 0;
+      _controller.replaceAllMapped(regExp, (match) {
+        if (match.start < from || match.end > rangeEnd.offset || match.end == match.start) {
+          return match[0]!;
+        }
+        final String r = builder == null ? replacement : builder(match, replacement, option);
+        delta += r.length - (match.end - match.start);
+        return r;
+      });
+      value = value?.copyWith(option: _movedRange(option, rangeEnd, delta), result: value?.result);
     }
     value = value?.copyWith(
       result: result.copyWith(
+        option: value?.option,
         dirty: !preCodeLine.equals(_controller.codeLines)
       )
     );
     _replacingMatch = false;
+  }
+
+  /// [daylight] The range end as an offset into the editor text (with its line breaks), before a replace.
+  _RangeEnd? _rangeEndBefore(CodeFindOption option) {
+    final CodeLineSelection? range = option.range;
+    if (range == null) {
+      return null;
+    }
+    final String text = _controller.text;
+    final String lineBreak = _controller.options.lineBreak.value;
+    return _RangeEnd(text, lineBreak, _offsetOf(text, range.end, lineBreak));
+  }
+
+  /// [daylight] [option] with its range end moved by [delta] characters, read against the text after the replace.
+  CodeFindOption _movedRange(CodeFindOption option, _RangeEnd before, int delta) {
+    final CodeLineSelection range = option.range!;
+    final CodeLinePosition end = _positionOf(_controller.text, before.offset + delta, before.lineBreak);
+    return option.copyWith(range: CodeLineSelection(
+      baseIndex: range.start.index,
+      baseOffset: range.start.offset,
+      extentIndex: end.index,
+      extentOffset: end.offset,
+    ));
+  }
+
+  static int _offsetOf(String text, CodeLinePosition position, String lineBreak) {
+    int start = 0;
+    for (int line = 0; line < position.index; line++) {
+      final int next = text.indexOf(lineBreak, start);
+      if (next < 0) {
+        return text.length;
+      }
+      start = next + lineBreak.length;
+    }
+    return min(start + position.offset, text.length);
+  }
+
+  static CodeLinePosition _positionOf(String text, int offset, String lineBreak) {
+    int line = 0, start = 0;
+    while (true) {
+      final int next = text.indexOf(lineBreak, start);
+      if (next < 0 || next >= offset) {
+        break;
+      }
+      line++;
+      start = next + lineBreak.length;
+    }
+    return CodeLinePosition(index: line, offset: max(0, offset - start));
   }
 
   /// [daylight] The text for one match: the replace input, or the builder's text for the match at [selection]
@@ -518,7 +620,7 @@ class _CodeFindControllerImpl extends ValueNotifier<CodeFindValue?> implements C
     if (matches.isEmpty) {
       return null;
     }
-    final List<CodeLineSelection> selections = [];
+    List<CodeLineSelection> selections = [];
     // [daylight] Matches come in order, so positions are found by walking the lines once
     // (lines + matches) instead of counting from the first line for every match (matches x lines).
     final _LinePositions positions = _LinePositions(rawCodeLines);
@@ -531,6 +633,17 @@ class _CodeFindControllerImpl extends ValueNotifier<CodeFindValue?> implements C
         extentIndex: end.index,
         extentOffset: end.offset
       ));
+    }
+    // [daylight] Find in selection: only matches inside the range.
+    final CodeLineSelection? range = payload.option.range;
+    if (range != null) {
+      selections = [
+        for (final CodeLineSelection s in selections)
+          if (!_before(s.start, range.start) && !_before(range.end, s.end)) s
+      ];
+      if (selections.isEmpty) {
+        return null;
+      }
     }
     int index;
     if (payload.forwardMatch) {
@@ -570,6 +683,20 @@ class _CodeFindControllerImpl extends ValueNotifier<CodeFindValue?> implements C
       dirty: false
     );
   }
+
+}
+
+/// [daylight] Whether [a] comes before [b].
+bool _before(CodeLinePosition a, CodeLinePosition b) => a.index < b.index || (a.index == b.index && a.offset < b.offset);
+
+/// [daylight] The range end before a replace: the editor text then, its line break, and the end offset in it.
+class _RangeEnd {
+
+  final String text;
+  final String lineBreak;
+  final int offset;
+
+  const _RangeEnd(this.text, this.lineBreak, this.offset);
 
 }
 

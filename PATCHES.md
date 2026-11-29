@@ -25,4 +25,9 @@
     모두 바꾸기는 `replaceAllMapped` 로 한 번에(실행 취소 한 번).
   - `lib/src/code_line.dart`·`_code_line.dart`: `CodeLineEditingController.replaceAllMapped`. `replaceAll` 은 같은 구현에 고정 글을 넘긴다.
   - 시험: `test/find_options_test.dart`.
+- 선택 영역 안에서 찾기 (0.10.0+5). 원본은 문서 전체만 찾는다.
+  - `lib/src/code_find.dart`: `CodeFindOption.range`(접기와 상관없는 줄 번호, `inSelection`), `CodeFindController.toggleInSelection()` — 켤 때의 선택을 범위로 둔다. 빈 선택이면 켜지지 않는다.
+  - `lib/src/_code_find.dart`: 찾기 isolate 가 범위 밖 일치를 뺀다. 모두 바꾸기는 범위 안 일치만 한 번에 바꾸고, 하나 바꾸기와 함께 범위 끝을 바뀐 길이만큼 옮긴다(글 위치로 바꿔 계산).
+    직접 입력한 편집은 범위를 옮기지 않는다.
+  - 시험: `test/find_in_selection_test.dart`.
 - 원본이 고치면 되돌린다.
