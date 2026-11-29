@@ -1,3 +1,8 @@
+## 0.10.0+7 (daylight)
+* Line access: `CodeLines` keeps segment start indexes, so `length` is O(1) and `codeLines[i]` is O(log segments) instead of walking every segment (1M lines: 2,000 accesses 13.3 → 1.8 ms, 2,000 `length` 20.5 → 0.4 ms). Whole-document loops in highlighting and chunk analysis walk the segments directly. The class stays const-constructible (the index lives in an Expando).
+* Windowed highlighting: `CodeHighlightTheme.windowAbove` / `windowLines`. Above `windowAbove` lines only a window around the visible lines is highlighted (and re-highlighted on edits), instead of sending the whole document to the highlight isolate; the window follows scrolling and starts `windowLines` above the first visible line so a comment or string opened just above is still right. Null keeps the old whole-document behaviour.
+* Cursor blink: the delayed first blink on Android/iOS no longer fires after the editor is disposed.
+
 ## 0.10.0+6 (daylight)
 * Tab indentation: `CodeLineOptions.useTabs` (the indent is one tab). Leading tabs count as indentation for Enter, smart Home, Backspace and outdent (the original counted spaces only, so tab-indented files lost their indent on Enter).
 * `CodeLineEditingController.options` can be set later, e.g. when a document switches between tabs and spaces.

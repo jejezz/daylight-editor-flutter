@@ -6,7 +6,32 @@ class CodeLines {
 
   final List<CodeLineSegment> segments;
 
+  // daylight (P5): segment start indexes, so `length` is O(1) and `this[i]` is O(log segments) instead of a walk over
+  // every segment (1M lines = ~3,900 segments: ~7 us per access, which made whole-document loops quadratic).
+  // Kept in an Expando so the class stays const-constructible (public API unchanged). Rebuilt lazily after `add`,
+  // `addAll`, `addFrom` and `clear`, and whenever the segment count or the last segment's length no longer match
+  // (segments changed from outside). `this[i]` also checks the segment it found.
+  static final Expando<_SegmentIndex> _indexes = Expando<_SegmentIndex>('CodeLines segment index');
+
   const CodeLines(this.segments);
+
+  List<int> get _segmentStarts {
+    final _SegmentIndex? cached = _indexes[this];
+    final int lastLength = segments.isEmpty ? 0 : segments.last.length;
+    if (cached != null && cached.segments == segments.length && cached.lastLength == lastLength) {
+      return cached.starts;
+    }
+    final List<int> starts = List<int>.filled(segments.length, 0);
+    int offset = 0;
+    for (int i = 0; i < segments.length; i++) {
+      starts[i] = offset;
+      offset += segments[i].length;
+    }
+    _indexes[this] = _SegmentIndex(starts, segments.length, lastLength);
+    return starts;
+  }
+
+  void _invalidate() => _indexes[this] = null;
 
   factory CodeLines.empty() {
     return CodeLines.of([]);
@@ -49,7 +74,12 @@ class CodeLines {
 
   CodeLine get last => segments.last.last;
 
-  int get length => segments.fold(0, (previousValue, element) => previousValue += element.length);
+  int get length {
+    if (segments.isEmpty) {
+      return 0;
+    }
+    return _segmentStarts.last + segments.last.length;
+  }
 
   bool get isEmpty => segments.isEmpty || length == 0;
 
@@ -58,6 +88,25 @@ class CodeLines {
   int get lineCount => segments.fold(0, (previousValue, element) => previousValue += element.lineCount);
 
   CodeLine operator [](int index) {
+    final List<int> starts = _segmentStarts;
+    if (index >= 0 && starts.isNotEmpty) {
+      int lo = 0;
+      int hi = starts.length - 1;
+      while (lo < hi) {
+        final int mid = (lo + hi + 1) >> 1;
+        if (starts[mid] <= index) {
+          lo = mid;
+        } else {
+          hi = mid - 1;
+        }
+      }
+      final int local = index - starts[lo];
+      if (local < segments[lo].length) {
+        return segments[lo][local];
+      }
+    }
+    // Out of range (or a segment changed length from outside): the original walk.
+    _invalidate();
     int offset = 0;
     for (final CodeLineSegment segment in segments) {
       if (index - offset >= segment.length) {
@@ -88,6 +137,7 @@ class CodeLines {
   }
 
   void add(CodeLine value) {
+    _invalidate();
     if (isEmpty || segments.last.length >= _kCodeLineSegamentDefaultSize) {
       segments.add(CodeLineSegment.of(
         codeLines: [
@@ -105,6 +155,7 @@ class CodeLines {
   }
 
   void addAll(Iterable<CodeLine> iterable) {
+    _invalidate();
     if (isEmpty) {
       segments.addAll(CodeLines.of(iterable).segments);
       return;
@@ -132,6 +183,7 @@ class CodeLines {
   }
 
   void addFrom(CodeLines codeLines, int start, [int? end]) {
+    _invalidate();
     final CodeLines sub = codeLines.sublines(start, end);
     if (sub.isEmpty) {
       return;
@@ -247,6 +299,7 @@ class CodeLines {
   }
 
   void clear() {
+    _invalidate();
     segments.clear();
   }
 
@@ -365,6 +418,14 @@ class CodeLines {
     return '[ ${segments.join(',')} ]';
   }
 
+}
+
+class _SegmentIndex {
+  _SegmentIndex(this.starts, this.segments, this.lastLength);
+
+  final List<int> starts;
+  final int segments;
+  final int lastLength;
 }
 
 class CodeLineSegment with ListMixin<CodeLine> {
