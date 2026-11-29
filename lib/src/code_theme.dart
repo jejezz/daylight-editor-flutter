@@ -11,6 +11,8 @@ class CodeHighlightTheme {
     required this.languages,
     required this.theme,
     this.plugins = const [],
+    this.windowAbove,
+    this.windowLines = 1500,
   });
 
   /// Supported syntax highlighting language rules.
@@ -22,8 +24,18 @@ class CodeHighlightTheme {
   /// The plugins for syntax highlighting.
   final List<HLPlugin> plugins;
 
+  /// daylight (P2): if the document has more lines than this, only a window around the visible lines is highlighted
+  /// ([windowLines] before and after), instead of sending the whole document to the highlight isolate on every edit.
+  /// The window moves as the visible lines approach its edge. Lines outside it are plain until they come into view.
+  /// Highlighting starts [windowLines] above the first visible line, so a multi-line comment or string that began
+  /// further up can be shown as code. Null (the default) always highlights the whole document.
+  final int? windowAbove;
+
+  /// Lines highlighted before and after the visible ones when [windowAbove] applies.
+  final int windowLines;
+
   @override
-  int get hashCode => Object.hash(languages, theme, plugins);
+  int get hashCode => Object.hash(languages, theme, plugins, windowAbove, windowLines);
 
   @override
   bool operator ==(Object other) {
@@ -33,7 +45,9 @@ class CodeHighlightTheme {
     return other is CodeHighlightTheme
         && mapEquals(other.languages, languages)
         && mapEquals(other.theme, theme)
-        && listEquals(other.plugins, plugins);
+        && listEquals(other.plugins, plugins)
+        && other.windowAbove == windowAbove
+        && other.windowLines == windowLines;
   }
 
 }

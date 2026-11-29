@@ -147,13 +147,18 @@ class CodeChunkController extends ValueNotifier<List<CodeChunk>> {
   static _CodeChunkAnalyzeResult _run(_CodeChunkAnalyzePayload payload) {
     final List<CodeChunk> chunks = payload.analyzer.run(payload.codeLines);
     final List<int> invalidCollapsedChunkIndexes = [];
-    for (int i = 0; i < payload.codeLines.length; i++) {
-      if (!payload.codeLines[i].chunkParent) {
-        continue;
-      }
-      final int index = chunks.indexWhere((e) => e.index == i);
-      if (index < 0 || chunks[index].canCollapse) {
-        invalidCollapsedChunkIndexes.add(i);
+    // daylight (P5): walk the segments instead of `codeLines[i]` per line.
+    int i = -1;
+    for (final CodeLineSegment segment in payload.codeLines.segments) {
+      for (final CodeLine line in segment.codeLines) {
+        i++;
+        if (!line.chunkParent) {
+          continue;
+        }
+        final int index = chunks.indexWhere((e) => e.index == i);
+        if (index < 0 || chunks[index].canCollapse) {
+          invalidCollapsedChunkIndexes.add(i);
+        }
       }
     }
     return _CodeChunkAnalyzeResult(chunks, invalidCollapsedChunkIndexes);
@@ -246,12 +251,17 @@ class DefaultCodeChunkAnalyzer implements CodeChunkAnalyzer {
   @visibleForTesting
   List<CodeChunkSymbol> parse(CodeLines codeLines) {
     final List<CodeChunkSymbol> symbols = [];
-    for (int i = 0; i < codeLines.length; i++) {
-      final String text = codeLines[i].text.trim();
-      if (text.isEmpty) {
-        continue;
+    // daylight (P5): walk the segments instead of `codeLines[i]` per line.
+    int i = -1;
+    for (final CodeLineSegment segment in codeLines.segments) {
+      for (final CodeLine line in segment.codeLines) {
+        i++;
+        final String text = line.text.trim();
+        if (text.isEmpty) {
+          continue;
+        }
+        symbols.addAll(_parseLine(text, i));
       }
-      symbols.addAll(_parseLine(text, i));
     }
     return symbols;
   }

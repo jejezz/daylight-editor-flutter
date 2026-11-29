@@ -461,7 +461,10 @@ class _CodeCursorBlinkController extends ValueNotifier<bool> {
     if (kIsAndroid || kIsIOS) {
       // Wait selection position to update
       Future.delayed(const Duration(milliseconds: 100), () {
-        value = true;
+        // daylight: not after stopBlink/dispose (it threw "used after being disposed").
+        if (_timer != null) {
+          value = true;
+        }
       });
     } else {
       value = true;

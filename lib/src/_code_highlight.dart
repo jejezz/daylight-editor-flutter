@@ -9,6 +9,20 @@ class _CodeHighlighter extends ValueNotifier<List<_HighlightResult>> {
   CodeLineEditingController _controller;
   CodeHighlightTheme? _theme;
 
+  // daylight (P2): windowed highlighting (CodeHighlightTheme.windowAbove).
+  /// The line [value] starts at (0 when the whole document is highlighted).
+  int _resultStart = 0;
+
+  /// The line range being or last highlighted. [_windowEnd] is -1 for the whole document.
+  int _windowStart = 0;
+  int _windowEnd = -1;
+
+  /// Lines built (drawn) since the last window check.
+  int _seenMin = -1;
+  int _seenMax = -1;
+  bool _checkScheduled = false;
+  int _run = 0;
+
   _CodeHighlighter({
     required BuildContext context,
     required CodeLineEditingController controller,
@@ -48,6 +62,14 @@ class _CodeHighlighter extends ValueNotifier<List<_HighlightResult>> {
     required double maxWidth,
     int? maxLengthSingleLineRendering,
   }) {
+    if (_windowed) {
+      _seenMin = _seenMin < 0 || index < _seenMin ? index : _seenMin;
+      _seenMax = index > _seenMax ? index : _seenMax;
+      if (!_checkScheduled) {
+        _checkScheduled = true;
+        SchedulerBinding.instance.addPostFrameCallback((_) => _checkWindow());
+      }
+    }
     _provider.updateBaseStyle(style);
     _provider.updateMaxLengthSingleLineRendering(maxLengthSingleLineRendering);
     return _provider.build(_controller.buildTextSpan(
@@ -71,13 +93,14 @@ class _CodeHighlighter extends ValueNotifier<List<_HighlightResult>> {
 
   TextSpan _buildSpan(int index, TextStyle style) {
     final String text = _controller.codeLines[index].text;
-    if (index >= value.length) {
+    final int local = index - _resultStart;
+    if (local < 0 || local >= value.length) {
       return TextSpan(
         text: text,
         style: style
       );
     }
-    final _HighlightResult result = value[index];
+    final _HighlightResult result = value[local];
     if (result.nodes.isEmpty) {
       return TextSpan(
         text: text,
@@ -166,8 +189,64 @@ class _CodeHighlighter extends ValueNotifier<List<_HighlightResult>> {
     _processHighlight();
   }
 
+  bool get _windowed {
+    final int? above = _theme?.windowAbove;
+    return above != null && _controller.codeLines.length > above;
+  }
+
+  /// After a frame: if the drawn lines came near the edge of the highlighted window, move it.
+  void _checkWindow() {
+    _checkScheduled = false;
+    if (!_windowed || _seenMin < 0) {
+      return;
+    }
+    final int first = _seenMin, last = _seenMax;
+    _seenMin = _seenMax = -1;
+    final int margin = (_theme!.windowLines ~/ 3).clamp(1, 1 << 30);
+    final int length = _controller.codeLines.length;
+    final bool coversStart = _windowStart == 0 || first - _windowStart >= margin;
+    final bool coversEnd = _windowEnd >= length || _windowEnd - last >= margin;
+    if (_windowEnd >= 0 && coversStart && coversEnd && first >= _windowStart && last < _windowEnd) {
+      return;
+    }
+    _highlightAround(first, last);
+  }
+
+  void _highlightAround(int first, int last) {
+    final int length = _controller.codeLines.length;
+    final int lines = _theme!.windowLines;
+    final int start = (first - lines).clamp(0, length);
+    final int end = (last + 1 + lines).clamp(start, length);
+    _windowStart = start;
+    _windowEnd = end;
+    final int run = ++_run;
+    _engine.run(_controller.codeLines.sublines(start, end), (result) {
+      if (run != _run) {
+        return;
+      }
+      _resultStart = start;
+      value = result;
+    });
+  }
+
   void _processHighlight() {
-    _engine.run(_controller.codeLines, (result) => value = result);
+    if (_windowed) {
+      // An edit or a new theme: the same window again (the first time, the top of the document).
+      final int first = _windowEnd < 0 ? 0 : _windowStart + (_windowStart == 0 ? 0 : _theme!.windowLines);
+      final int last = _windowEnd < 0 ? 0 : (_windowEnd - 1 - _theme!.windowLines).clamp(first, 1 << 30);
+      _highlightAround(first, last);
+      return;
+    }
+    _windowStart = 0;
+    _windowEnd = -1;
+    final int run = ++_run;
+    _engine.run(_controller.codeLines, (result) {
+      if (run != _run) {
+        return;
+      }
+      _resultStart = 0;
+      value = result;
+    });
   }
 
 }
@@ -234,13 +313,17 @@ class _CodeHighlightEngine {
     // Evalaute performance
     bool canHighlight = true;
     int total = 0;
-    for (int i = 0; i < codeLines.length; i++) {
-      final int length = codeLines[i].length;
-      if (length > maxLineLength || total > maxSize) {
-        canHighlight = false;
-        break;
+    // daylight (P5): walk the segments instead of `codeLines[i]` per line.
+    outer:
+    for (final CodeLineSegment segment in codeLines.segments) {
+      for (final CodeLine line in segment.codeLines) {
+        final int length = line.length;
+        if (length > maxLineLength || total > maxSize) {
+          canHighlight = false;
+          break outer;
+        }
+        total += length;
       }
-      total += length;
     }
     final String code = payload.codes.asString(TextLineBreak.lf, false);
     final HighlightResult result;
