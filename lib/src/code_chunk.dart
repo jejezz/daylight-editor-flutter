@@ -119,6 +119,14 @@ class CodeChunkController extends ValueNotifier<List<CodeChunk>> {
   }
 
   void _runChunkAnalyzeTask() {
+    // [daylight] Nothing to analyze: do not copy the whole document to the isolate on every change
+    // (300k lines at 10 MB stalled the UI for ~30 ms per keystroke).
+    if (_analyzer is NonCodeChunkAnalyzer) {
+      if (value.isNotEmpty) {
+        value = const [];
+      }
+      return;
+    }
     final CodeLines codeLines = _controller.codeLines;
     _tasker.run(_CodeChunkAnalyzePayload(_analyzer, codeLines), (result) {
       if (_controller.codeLines.equals(codeLines)) {

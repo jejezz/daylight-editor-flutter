@@ -1,3 +1,7 @@
+## 0.10.0+3 (daylight)
+* Keep each segment's cached line count when segments are copied on every edit (was a full recount of the document per keystroke).
+* Do not send the document to the chunk isolate when the analyzer is `NonCodeChunkAnalyzer`.
+
 ## 0.10.0+2 (daylight)
 * Find: compute match positions in one forward walk over the lines instead of scanning from the first line for every match (matches x lines -> lines + matches).
 

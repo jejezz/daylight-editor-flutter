@@ -433,8 +433,17 @@ class CodeLineSegment with ListMixin<CodeLine> {
     List<CodeLine>? codeLines,
     bool? dirty,
   }) {
+    // [daylight] Every edit copies all other segments with `dirty: true`. Keep the known line count
+    // instead of folding over every line of the document again (10 MB: ~10 ms per keystroke).
+    if (codeLines == null) {
+      return _CodeLineSegmentQuckLineCount.known(
+        codeLines: this.codeLines,
+        dirty: dirty ?? this.dirty,
+        lineCount: lineCount,
+      );
+    }
     return CodeLineSegment.of(
-      codeLines: codeLines ?? this.codeLines,
+      codeLines: codeLines,
       dirty: dirty ?? this.dirty
     );
   }
