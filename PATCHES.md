@@ -17,4 +17,12 @@
     줄 수를 처음부터 다시 셌다. 같은 줄 목록이면 캐시한 줄 수를 넘긴다. `add`·`[]=` 도 바뀐 줄만 더하고 뺀다.
   - `lib/src/code_chunk.dart`: 접기를 쓰지 않을 때(`NonCodeChunkAnalyzer`)도 편집마다 문서 전체를 isolate 로 복사해 보냈다. 보내지 않는다.
   - 시험: `test/line_count_cache_test.dart` (편집·접기·지우기·되돌리기 뒤 줄 수가 다시 센 값과 같음), `test/chunk_noop_test.dart`.
+- 찾기에 단어 단위와 바꿀 글 풀이를 더했다 (0.10.0+4). 원본은 대소문자·정규식뿐이고, 바꾸기는 입력한 글을 그대로 넣어 `$1` 을 쓸 수 없었다.
+  - `lib/src/code_find.dart`: `CodeFindOption.wholeWord`(기본 식은 `\b(?:…)\b`), `CodeFindController.toggleWholeWord()`,
+    `regExpBuilder`(찾을 말 → 정규식, 찾기 isolate 로도 보내므로 최상위·정적 함수), `replacementBuilder`(일치마다 바꿀 글).
+    둘 다 없으면 원본과 같다 — 앱이 단어 글자(한글 포함)와 `$1` 규칙을 정한다.
+  - `lib/src/_code_find.dart`: 찾기 isolate 에 식 만드는 함수를 넘기고, 하나 바꾸기는 일치를 그 줄에서 다시 맞춰 풀고,
+    모두 바꾸기는 `replaceAllMapped` 로 한 번에(실행 취소 한 번).
+  - `lib/src/code_line.dart`·`_code_line.dart`: `CodeLineEditingController.replaceAllMapped`. `replaceAll` 은 같은 구현에 고정 글을 넘긴다.
+  - 시험: `test/find_options_test.dart`.
 - 원본이 고치면 되돌린다.

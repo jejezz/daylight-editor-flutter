@@ -2,6 +2,14 @@ part of re_editor;
 
 typedef CodeFindBuilder = PreferredSizeWidget Function(BuildContext context, CodeFindController controller, bool readonly);
 
+/// [daylight] Builds the regular expression for [option] instead of the default one (see [CodeFindOption.regExp]).
+/// Throw [FormatException] (or return null) for an invalid pattern. Searching runs in another isolate, so this must be
+/// a top-level or static function.
+typedef CodeFindRegExpBuilder = RegExp? Function(CodeFindOption option);
+
+/// [daylight] The text that replaces [match] (for example with `$1` expanded). Without it the replace input is used as is.
+typedef CodeFindReplacementBuilder = String Function(Match match, String replacement, CodeFindOption option);
+
 class CodeFindValue {
 
   final CodeFindOption option;
@@ -67,33 +75,37 @@ class CodeFindOption {
   final bool caseSensitive;
   final bool regex;
 
+  /// [daylight] Match whole words only. The default [regExp] uses `\b`; a [CodeFindRegExpBuilder] may define words
+  /// differently.
+  final bool wholeWord;
+
   const CodeFindOption({
     required this.pattern,
     required this.caseSensitive,
     required this.regex,
+    this.wholeWord = false,
   });
 
   CodeFindOption copyWith({
     String? pattern,
     bool? caseSensitive,
     bool? regex,
+    bool? wholeWord,
   }) {
     return CodeFindOption(
       pattern: pattern ?? this.pattern,
       caseSensitive: caseSensitive ?? this.caseSensitive,
       regex: regex ?? this.regex,
+      wholeWord: wholeWord ?? this.wholeWord,
     );
   }
 
   RegExp? get regExp {
-    if (regex) {
-      try {
-        return RegExp(pattern, caseSensitive: caseSensitive);
-      } on FormatException {
-        return null;
-      }
-    } else {
-      return RegExp(RegExp.escape(pattern), caseSensitive: caseSensitive);
+    final String source = regex ? pattern : RegExp.escape(pattern);
+    try {
+      return RegExp(wholeWord ? '\\b(?:$source)\\b' : source, caseSensitive: caseSensitive);
+    } on FormatException {
+      return null;
     }
   }
 
@@ -105,15 +117,16 @@ class CodeFindOption {
     return other is CodeFindOption
         && other.pattern == pattern
         && other.caseSensitive == caseSensitive
-        && other.regex == regex;
+        && other.regex == regex
+        && other.wholeWord == wholeWord;
   }
 
   @override
-  int get hashCode => Object.hash(pattern, caseSensitive, regex);
+  int get hashCode => Object.hash(pattern, caseSensitive, regex, wholeWord);
 
   @override
   String toString() {
-    return '{pattern: $pattern caseSensitive: $caseSensitive regex: $regex}';
+    return '{pattern: $pattern caseSensitive: $caseSensitive regex: $regex wholeWord: $wholeWord}';
   }
 
 }
@@ -210,6 +223,17 @@ abstract class CodeFindController extends ValueNotifier<CodeFindValue?> {
   void toggleRegex();
 
   void toggleCaseSensitive();
+
+  /// [daylight] Toggles [CodeFindOption.wholeWord].
+  void toggleWholeWord();
+
+  /// [daylight] How patterns become regular expressions. Null uses [CodeFindOption.regExp].
+  CodeFindRegExpBuilder? get regExpBuilder;
+  set regExpBuilder(CodeFindRegExpBuilder? builder);
+
+  /// [daylight] How the replace input becomes the text for each match. Null replaces with the input as is.
+  CodeFindReplacementBuilder? get replacementBuilder;
+  set replacementBuilder(CodeFindReplacementBuilder? builder);
 
   void previousMatch();
 
