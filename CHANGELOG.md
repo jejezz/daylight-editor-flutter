@@ -1,3 +1,6 @@
+## 0.10.0+5 (daylight)
+* Find in selection: `CodeFindOption.range` and `CodeFindController.toggleInSelection()`. Replacing inside the range moves its end so it keeps covering the same text; other edits do not move it.
+
 ## 0.10.0+4 (daylight)
 * Find: `CodeFindOption.wholeWord` and `CodeFindController.toggleWholeWord()`; the default expression uses `\b`.
 * Find: `CodeFindController.regExpBuilder` (how a pattern becomes a regular expression, also used in the find isolate) and `replacementBuilder` (the replace text for each match, e.g. `$1`). Without them nothing changes.
