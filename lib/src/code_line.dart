@@ -309,6 +309,9 @@ abstract class CodeLineEditingController extends ValueNotifier<CodeLineEditingVa
   /// Replaces all substrings that match [pattern] with [replacement].
   void replaceAll(Pattern pattern, String replacement);
 
+  /// [daylight] Like [replaceAll], with the replacement computed for each match (one undo step).
+  void replaceAllMapped(Pattern pattern, String Function(Match match) replace);
+
   /// Reverts the value on the stack to the previous value.
   void undo();
 

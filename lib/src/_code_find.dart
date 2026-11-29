@@ -10,6 +10,8 @@ class _CodeFindControllerImpl extends ValueNotifier<CodeFindValue?> implements C
   late final FocusNode _replaceInputFocusNode;
   late bool _shouldNotUpdateResults;
   late bool _replacingMatch;
+  CodeFindRegExpBuilder? _regExpBuilder;
+  CodeFindReplacementBuilder? _replacementBuilder;
 
   _CodeFindControllerImpl(CodeLineEditingController controller, [CodeFindValue? value]) : super(value) {
     _controller = controller is _CodeLineEditingControllerDelegate ? controller.delegate : controller;
@@ -35,6 +37,40 @@ class _CodeFindControllerImpl extends ValueNotifier<CodeFindValue?> implements C
     _replaceInputController.dispose();
     _replaceInputFocusNode.dispose();
     _tasker.close();
+  }
+
+  @override
+  CodeFindRegExpBuilder? get regExpBuilder => _regExpBuilder;
+
+  @override
+  set regExpBuilder(CodeFindRegExpBuilder? builder) {
+    if (builder == _regExpBuilder) {
+      return;
+    }
+    _regExpBuilder = builder;
+    if (value != null) {
+      // Same option, different expression: search again.
+      value = value?.copyWith(result: null, searching: true);
+      _updateResult();
+    }
+  }
+
+  @override
+  CodeFindReplacementBuilder? get replacementBuilder => _replacementBuilder;
+
+  @override
+  set replacementBuilder(CodeFindReplacementBuilder? builder) => _replacementBuilder = builder;
+
+  /// [daylight] The expression for [option]: the builder's, or the option's own.
+  static RegExp? _buildRegExp(CodeFindRegExpBuilder? builder, CodeFindOption option) {
+    if (builder == null) {
+      return option.regExp;
+    }
+    try {
+      return builder(option);
+    } on FormatException {
+      return null;
+    }
   }
 
   @override
@@ -196,6 +232,22 @@ class _CodeFindControllerImpl extends ValueNotifier<CodeFindValue?> implements C
   }
 
   @override
+  void toggleWholeWord() {
+    final CodeFindOption? option = value?.option;
+    if (option == null) {
+      return;
+    }
+    value = value?.copyWith(
+      option: option.copyWith(
+        wholeWord: !option.wholeWord,
+      ),
+      result: null,
+      searching: true
+    );
+    _updateResult();
+  }
+
+  @override
   void toggleCaseSensitive() {
     final CodeFindOption? option = value?.option;
     if (option == null) {
@@ -264,7 +316,7 @@ class _CodeFindControllerImpl extends ValueNotifier<CodeFindValue?> implements C
     }
     _replacingMatch = true;
     final CodeLines preCodeLines = _controller.codeLines;
-    _controller.replaceSelection(_replaceInputController.text, selection);
+    _controller.replaceSelection(_replacementFor(selection, result.option), selection);
     final CodeFindValue newValue = value!.copyWith(
       result: result.next.copyWith(
         dirty: !preCodeLines.equals(_controller.codeLines)
@@ -285,19 +337,45 @@ class _CodeFindControllerImpl extends ValueNotifier<CodeFindValue?> implements C
     if (option == null) {
       return;
     }
-    final RegExp? regExp = option.regExp;
+    final RegExp? regExp = _buildRegExp(_regExpBuilder, option);
     if (regExp == null) {
       return;
     }
     _replacingMatch = true;
     final CodeLines preCodeLine = _controller.codeLines;
-    _controller.replaceAll(regExp, _replaceInputController.text);
+    final String replacement = _replaceInputController.text;
+    final CodeFindReplacementBuilder? builder = _replacementBuilder;
+    if (builder == null) {
+      _controller.replaceAll(regExp, replacement);
+    } else {
+      _controller.replaceAllMapped(regExp, (match) => builder(match, replacement, option));
+    }
     value = value?.copyWith(
       result: result.copyWith(
         dirty: !preCodeLine.equals(_controller.codeLines)
       )
     );
     _replacingMatch = false;
+  }
+
+  /// [daylight] The text for one match: the replace input, or the builder's text for the match at [selection]
+  /// (matched again on its lines, so earlier text on the line is still seen by look-behinds).
+  String _replacementFor(CodeLineSelection selection, CodeFindOption option) {
+    final String replacement = _replaceInputController.text;
+    final CodeFindReplacementBuilder? builder = _replacementBuilder;
+    if (builder == null) {
+      return replacement;
+    }
+    final RegExp? regExp = _buildRegExp(_regExpBuilder, option);
+    if (regExp == null) {
+      return replacement;
+    }
+    final CodeLines lines = _controller.codeLines;
+    final String text = [
+      for (int i = selection.startIndex; i <= selection.endIndex && i < lines.length; i++) lines[i].text,
+    ].join(TextLineBreak.lf.value);
+    final Match? match = regExp.matchAsPrefix(text, selection.startOffset);
+    return match == null ? replacement : builder(match, replacement, option);
   }
 
   @override
@@ -373,7 +451,8 @@ class _CodeFindControllerImpl extends ValueNotifier<CodeFindValue?> implements C
       codeLines: _controller.codeLines,
       selection: _controller.unfoldLineSelection,
       option: option,
-      forwardMatch: !_replacingMatch
+      forwardMatch: !_replacingMatch,
+      regExpBuilder: _regExpBuilder,
     );
     _tasker.run(payload, (result) {
       if (option == value?.option) {
@@ -427,7 +506,7 @@ class _CodeFindControllerImpl extends ValueNotifier<CodeFindValue?> implements C
 
   @pragma('vm:entry-point')
   static CodeFindResult? _run(_CodeFindPayload payload) {
-    final RegExp? regExp = payload.option.regExp;
+    final RegExp? regExp = _buildRegExp(payload.regExpBuilder, payload.option);
     if (regExp == null) {
       return null;
     }
@@ -500,12 +579,14 @@ class _CodeFindPayload {
   final CodeLineSelection selection;
   final CodeFindOption option;
   final bool forwardMatch;
+  final CodeFindRegExpBuilder? regExpBuilder;
 
   const _CodeFindPayload({
     required this.codeLines,
     required this.selection,
     required this.option,
     required this.forwardMatch,
+    this.regExpBuilder,
   });
 
 }

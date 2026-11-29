@@ -971,7 +971,14 @@ class _CodeLineEditingControllerImpl extends ValueNotifier<CodeLineEditingValue>
   @override
   void replaceAll(Pattern pattern, String replacement) {
     runRevocableOp(() {
-      _replaceAll(pattern, replacement);
+      _replaceAll(pattern, (_) => replacement);
+    });
+  }
+
+  @override
+  void replaceAllMapped(Pattern pattern, String Function(Match match) replace) {
+    runRevocableOp(() {
+      _replaceAll(pattern, replace);
     });
   }
 
@@ -1964,7 +1971,8 @@ class _CodeLineEditingControllerImpl extends ValueNotifier<CodeLineEditingValue>
     makeCursorCenterIfInvisible();
   }
 
-  void _replaceAll(Pattern pattern, String replacement) {
+  // [daylight] The replacement is computed per match (replaceAllMapped); replaceAll passes a constant.
+  void _replaceAll(Pattern pattern, String Function(Match match) replace) {
     if (pattern is String && pattern.isEmpty) {
       return;
     }
@@ -1975,6 +1983,7 @@ class _CodeLineEditingControllerImpl extends ValueNotifier<CodeLineEditingValue>
     final String preText = text;
     int delta = 0;
     final String newText = text.replaceAllMapped(pattern, (match) {
+      final String replacement = replace(match);
       if (match.end <= extentOffset) {
         delta += replacement.length - (match.end - match.start);
       }
@@ -2627,6 +2636,11 @@ class _CodeLineEditingControllerDelegate implements CodeLineEditingController {
   @override
   void replaceAll(Pattern pattern, String replacement) {
     _delegate.replaceAll(pattern, replacement);
+  }
+
+  @override
+  void replaceAllMapped(Pattern pattern, String Function(Match match) replace) {
+    _delegate.replaceAllMapped(pattern, replace);
   }
 
   @override

@@ -1,3 +1,8 @@
+## 0.10.0+4 (daylight)
+* Find: `CodeFindOption.wholeWord` and `CodeFindController.toggleWholeWord()`; the default expression uses `\b`.
+* Find: `CodeFindController.regExpBuilder` (how a pattern becomes a regular expression, also used in the find isolate) and `replacementBuilder` (the replace text for each match, e.g. `$1`). Without them nothing changes.
+* `CodeLineEditingController.replaceAllMapped`: like `replaceAll` with a replacement per match, one undo step.
+
 ## 0.10.0+3 (daylight)
 * Keep each segment's cached line count when segments are copied on every edit (was a full recount of the document per keystroke).
 * Do not send the document to the chunk isolate when the analyzer is `NonCodeChunkAnalyzer`.
