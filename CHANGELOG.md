@@ -1,3 +1,6 @@
+## 0.10.0+8 (daylight)
+* Desktop: a secondary (right) click no longer clears the selection. On the selection it keeps it, so a context menu can act on it; elsewhere it moves the caret. A block selection is kept.
+
 ## 0.10.0+7 (daylight)
 * Line access: `CodeLines` keeps segment start indexes, so `length` is O(1) and `codeLines[i]` is O(log segments) instead of walking every segment (1M lines: 2,000 accesses 13.3 → 1.8 ms, 2,000 `length` 20.5 → 0.4 ms). Whole-document loops in highlighting and chunk analysis walk the segments directly. The class stays const-constructible (the index lives in an Expando).
 * Windowed highlighting: `CodeHighlightTheme.windowAbove` / `windowLines`. Above `windowAbove` lines only a window around the visible lines is highlighted (and re-highlighted on edits), instead of sending the whole document to the highlight isolate; the window follows scrolling and starts `windowLines` above the first visible line so a comment or string opened just above is still right. Null keeps the old whole-document behaviour.
