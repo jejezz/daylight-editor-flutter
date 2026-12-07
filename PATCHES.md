@@ -35,4 +35,7 @@
   - `lib/src/_code_line.dart`: 앞 공백을 셀 때 탭도 센다(Enter 의 들여쓰기 맞춤, 똑똑한 Home, 지우기). 들여쓰기·내어쓰기는 탭 모드에서 탭 하나를 더하고 뺀다.
     공백 모드의 내어쓰기는 줄 앞의 탭을 통째로 지운다 (탭을 공백처럼 잘라 내지 않는다).
   - 시험: `test/indent_tabs_test.dart`.
+- 오른쪽 클릭이 선택을 풀지 않게 (0.10.0+8). 원본은 포인터를 누를 때 단추를 가리지 않아, 오른쪽 클릭도 커서를 옮기고 선택을 풀었다 — 오른쪽 클릭 메뉴가 고른 글을 다룰 수 없었다.
+  - `lib/src/_code_selection.dart`: `_onSecondaryPointerDown` — 선택 안을 누르면 그대로 두고, 밖이면 커서만 옮긴다. 블록 선택은 남긴다.
+  - 시험: `test/secondary_click_test.dart`.
 - 원본이 고치면 되돌린다.

@@ -140,6 +140,10 @@ class _CodeSelectionGestureDetectorState extends State<_CodeSelectionGestureDete
         },
         child: Listener(
           onPointerDown: (event) {
+            if (event.buttons == kSecondaryButton) {
+              _onSecondaryPointerDown(event.position);
+              return;
+            }
             _tapping = render.isValidPointer2(event.position);
             _blockAnchor = _tapping && _isAltPressed && !widget.controller.isComposing ?
               render.blockPositionAt(event.position) : null;
@@ -305,6 +309,19 @@ class _CodeSelectionGestureDetectorState extends State<_CodeSelectionGestureDete
     }
     _dragPosition = details.globalPosition;
     _extendSelection(details.globalPosition, _SelectionChangedCause.drag);
+  }
+
+  /// A secondary click opens the context menu, so it keeps the selection it is on.
+  /// Outside the selection it only moves the caret, like other desktop editors.
+  void _onSecondaryPointerDown(Offset position) {
+    _tapping = false;
+    _blockAnchor = null;
+    Future(widget.inputController.ensureInput);
+    if (!widget.controller.isComposing && widget.controller.blockSelection.value == null) {
+      _selectPosition(position, _SelectionChangedCause.tapDown);
+    }
+    // A primary tap inside the selection collapses it on pointer up. Not this one.
+    _handleByNextEvent = false;
   }
 
   void _onSecondaryTapDown(BuildContext context, TapDownDetails details) {
